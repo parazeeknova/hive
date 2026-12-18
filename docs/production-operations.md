@@ -1,5 +1,13 @@
 # Production operation and verification
 
+## Production routing and releases
+
+Cloudflare Worker `hive-nectar` serves `hive.itssingularity.com/*` through OpenNext. Keep the DNS record proxied. Hiveway, the MCP endpoint at `https://hiveway.itssingularity.com/mcp`, and the shared workers run on the VPS. Keep the Hiveway hostname outside the Nectar route. The Worker uses Hiveway over HTTPS. Only Hiveway needs the GitHub client secret.
+
+On main, the Hiveway workflow builds Nectar, deploys the immutable Hiveway image to Dokploy, waits for readiness, then deploys the Worker and verifies both revisions. The GitHub environment `hive` supplies the secret `CLOUDFLARE_API_TOKEN` and variables `CLOUDFLARE_ACCOUNT_ID` and `HIVE_GITHUB_CLIENT_ID`. The Cloudflare token needs Workers Scripts write on the account, Workers Routes write and Zone read on the target zone. To roll back Nectar, restore the previous Worker version in Cloudflare and verify OAuth and API compatibility with the running Hiveway revision.
+
+Use `/api/health` for the Hiveway Swarm probe. Monitor `/api/ready` separately. Shared workers register through the public MCP endpoint, so gating traffic on registration can prevent recovery. If package preparation logs report a full uv cache, check the helper's private tmpfs. The helper requests a restart when less than 4 MiB remains across two probes 30 seconds apart. A restart clears temporary files and may interrupt active jobs. Verify both integrations reconnect before retrying any read-only checks.
+
 ## Provider credentials
 
 Set `HIVE_SECRETS_KEY` on the Hiveway backend to a persistent, randomly generated 32-byte value (`openssl rand -hex 32`). Store it in deployment secret storage, back it up securely, and preserve it across replicas and releases. Replacing this value does not re-encrypt existing provider credentials. `/api/config.features.provider_keys` must be true before accounts can save provider keys.

@@ -1,5 +1,5 @@
 /* oxlint-disable no-await-in-loop -- Filesystem writes, queue polling and API-first deployment must run in order. */
-/** Deploy immutable GHCR images through Dokploy, then verify both public revisions. */
+/** Deploy Hiveway through Dokploy or verify the Cloudflare release. */
 import { appendFile } from "node:fs/promises";
 
 export interface Runtime {
@@ -231,28 +231,20 @@ const main = async () => {
   if (!/^[0-9a-f]{40}$/u.test(revision)) {
     throw new Error("Expected a full Git revision");
   }
-  const client = new Dokploy(
-    required("DOKPLOY_URL"),
-    required("DOKPLOY_API_KEY")
-  );
-  const releases = ["hiveway", "nectar"].map((app) => ({
-    app,
-    id: required(`DOKPLOY_${app.toUpperCase()}_ID`),
-    image: immutableImage(required(`${app.toUpperCase()}_IMAGE`), app),
-    origin: required(`${app.toUpperCase()}_PUBLIC_URL`),
-  }));
-  for (const release of releases) {
-    await verifyPublicImage(release.image);
-  }
-  for (const release of releases) {
-    process.stdout.write(`Deploying ${release.app}: ${release.image}\n`);
-    await client.deploy(
-      release.id,
-      release.image,
-      `Release ${revision} (${release.app})`
+  if (Bun.argv[2] === "verify-nectar") {
+    await verifyHealth(required("NECTAR_PUBLIC_URL"), revision, true);
+  } else {
+    const client = new Dokploy(
+      required("DOKPLOY_URL"),
+      required("DOKPLOY_API_KEY")
     );
-    await verifyHealth(release.origin, revision, release.app === "nectar");
-    process.stdout.write(`Verified ${release.app} at ${revision}\n`);
+    const image = immutableImage(required("HIVEWAY_IMAGE"), "hiveway");
+    const id = required("DOKPLOY_HIVEWAY_ID");
+    const origin = required("HIVEWAY_PUBLIC_URL");
+    await verifyPublicImage(image);
+    await client.deploy(id, image, `Release ${revision} (hiveway)`);
+    await verifyHealth(origin, revision);
+    return;
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
     await appendFile(

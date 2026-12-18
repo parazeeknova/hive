@@ -6,6 +6,8 @@ export default defineConfig({
   ignorePatterns: [
     ...(ultracite.ignorePatterns ?? []),
     "**/.next/**",
+    "**/.open-next/**",
+    "**/.wrangler/**",
     "**/next-env.d.ts",
     "target/**",
     ".devenv/**",

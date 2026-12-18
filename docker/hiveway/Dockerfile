@@ -18,5 +18,5 @@ COPY --from=build /usr/local/bin/hiveway /usr/local/bin/hiveway
 USER hive
 EXPOSE 3001
 STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=4 CMD curl --fail --silent --header "Host: ${HIVE_PUBLIC_URL#*://}" http://127.0.0.1:3001/api/ready || exit 1
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=4 CMD curl --fail --silent --header "Host: ${HIVE_PUBLIC_URL#*://}" http://127.0.0.1:3001/api/health || exit 1
 ENTRYPOINT ["/usr/local/bin/hiveway"]

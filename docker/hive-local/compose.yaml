@@ -6,6 +6,24 @@ services:
       dockerfile: docker/hive-local/Dockerfile
     restart: unless-stopped
     init: true
+    # A restart remounts the disposable tmpfs. Compose alone does not restart
+    # unhealthy containers. Recheck after 30s to allow transient downloads.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          low_space() { df -Pk /tmp | awk 'NR == 2 && $$4 < 4096 { low=1 } END { exit !low }'; }
+          if low_space; then
+            sleep 30
+            if low_space; then
+              echo "Shared worker tmpfs exhausted, restarting helper" >&2
+              kill -TERM 1
+              exit 1
+            fi
+          fi
+      interval: 1m
+      timeout: 45s
+      retries: 1
     read_only: true
     cap_drop: [ALL]
     cap_add: [SETUID, SETGID, KILL]
