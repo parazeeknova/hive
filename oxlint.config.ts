@@ -7,6 +7,8 @@ export default defineConfig({
   extends: [core, react, next],
   ignorePatterns: [
     "**/.next/**",
+    "**/.open-next/**",
+    "**/.wrangler/**",
     "**/next-env.d.ts",
     "target/**",
     ".devenv/**",

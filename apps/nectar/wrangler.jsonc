@@ -1,0 +1,24 @@
+{
+  "name": "hive-nectar",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "hive-nectar" },
+  ],
+  "images": { "binding": "IMAGES" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "hive.itssingularity.com/*",
+      "zone_name": "itssingularity.com",
+    },
+  ],
+  "vars": {
+    "HIVEWAY_ORIGIN": "https://hiveway.itssingularity.com",
+    "HIVE_AUTH_ORIGIN": "https://hive.itssingularity.com",
+    "HIVE_SITE_URL": "https://hive.itssingularity.com",
+  },
+}

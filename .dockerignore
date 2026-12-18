@@ -10,3 +10,6 @@ target
 .env*
 **/.env*
 *.log
+
+**/.open-next
+**/.wrangler

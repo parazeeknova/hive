@@ -59,7 +59,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-next-v1-${{ hashFiles('bun.lock') }}-
             ${{ runner.os }}-${{ runner.arch }}-next-v1-
       - name: Nectar production build
-        run: bun --cwd apps/nectar next build
+        run: bun --cwd apps/nectar run build:worker
 
   rust-check:
     runs-on: ubuntu-26.04
@@ -216,15 +216,6 @@ jobs:
           ALL_PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
         run: test "$ALL_PASSED" = "true"
 
-  publish-nectar:
-    needs: validate
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/container.yml
-    with:
-      app: nectar
   publish-hiveway:
     needs: validate
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -244,7 +235,7 @@ jobs:
     with:
       app: hive-local
   deploy:
-    needs: [publish-nectar, publish-hiveway]
+    needs: publish-hiveway
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     environment:
@@ -254,18 +245,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: "1.4.4"
-      - name: Deploy immutable release and verify health
+      - uses: ./.github/actions/setup-javascript
+      - name: Build Nectar for Cloudflare Workers
+        run: bun --cwd apps/nectar run build:worker
+      - name: Deploy Hiveway to Dokploy and verify readiness
         env:
           DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           DOKPLOY_HIVEWAY_ID: ${{ vars.DOKPLOY_HIVEWAY_ID }}
-          DOKPLOY_NECTAR_ID: ${{ vars.DOKPLOY_NECTAR_ID }}
           HIVEWAY_IMAGE: ${{ needs.publish-hiveway.outputs.image }}
-          NECTAR_IMAGE: ${{ needs.publish-nectar.outputs.image }}
           HIVEWAY_PUBLIC_URL: ${{ vars.HIVEWAY_PUBLIC_URL }}
-          NECTAR_PUBLIC_URL: ${{ vars.NECTAR_PUBLIC_URL }}
           RELEASE_REVISION: ${{ github.sha }}
         run: bun scripts/deploy.ts
+      - name: Deploy Nectar to Cloudflare
+        working-directory: apps/nectar
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_CLIENT_ID: ${{ vars.HIVE_GITHUB_CLIENT_ID }}
+        run: |
+          bunx --no-install opennextjs-cloudflare deploy \
+            --var "GITHUB_CLIENT_ID:${GITHUB_CLIENT_ID:?}" \
+            --var "HIVE_BUILD_REVISION:$GITHUB_SHA"
+      - name: Verify both public release revisions
+        env:
+          NECTAR_PUBLIC_URL: ${{ vars.NECTAR_PUBLIC_URL }}
+          RELEASE_REVISION: ${{ github.sha }}
+        run: bun scripts/deploy.ts verify-nectar
