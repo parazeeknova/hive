@@ -1,5 +1,9 @@
 name: Set up Rust
 description: Restore the pinned Nix environment, Cargo dependencies and compiled artifacts.
+inputs:
+  dependencies:
+    description: Cargo lockfile digest excluding workspace package versions
+    required: true
 runs:
   using: composite
   steps:
@@ -23,17 +27,16 @@ runs:
           ~/.cargo/registry/index
           ~/.cargo/registry/cache
           ~/.cargo/git/db
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-downloads-v1-${{ hashFiles('Cargo.lock') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-downloads-v1-${{ inputs.dependencies }}
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-cargo-downloads-v1-
     - name: Cache compiled Rust artifacts
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: target
         # Separate jobs have different profiles (Clippy, native tests and Miri).
-        # Source-specific keys refresh successful builds; prefix restores reuse dependencies.
-        key: ${{ runner.os }}-${{ runner.arch }}-rust-v1-${{ github.job }}-${{ hashFiles('rust-toolchain.toml', 'devenv.lock', 'devenv.nix', 'devenv.yaml') }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+        # Cargo rechecks workspace sources. Reuse compiled dependencies across commits.
+        key: ${{ runner.os }}-${{ runner.arch }}-rust-v1-${{ github.job }}-${{ hashFiles('rust-toolchain.toml', 'devenv.lock', 'devenv.nix', 'devenv.yaml') }}-${{ inputs.dependencies }}
         restore-keys: |
-          ${{ runner.os }}-${{ runner.arch }}-rust-v1-${{ github.job }}-${{ hashFiles('rust-toolchain.toml', 'devenv.lock', 'devenv.nix', 'devenv.yaml') }}-${{ hashFiles('Cargo.lock') }}-
           ${{ runner.os }}-${{ runner.arch }}-rust-v1-${{ github.job }}-${{ hashFiles('rust-toolchain.toml', 'devenv.lock', 'devenv.nix', 'devenv.yaml') }}-
     - name: Cache Miri sysroot
       if: github.job == 'miri'
