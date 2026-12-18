@@ -74,10 +74,12 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-next-v1-${{ hashFiles('bun.lock') }}-
             ${{ runner.os }}-${{ runner.arch }}-next-v1-
       - name: Nectar production build
-        run: bun --cwd apps/nectar run build:worker
-      - name: Package the verified Worker including hidden OpenNext files
-        if: github.ref == 'refs/heads/main'
-        run: tar -C apps/nectar -cf nectar.tar .open-next
+        working-directory: apps/nectar
+        run: bun run build:worker
+      - name: Package and verify the Worker on every run
+        run: |
+          tar -C apps/nectar -cf nectar.tar .open-next
+          tar -tf nectar.tar .open-next/worker.js .open-next/assets/ > /dev/null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.ref == 'refs/heads/main'
         with:
